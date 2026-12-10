@@ -64,6 +64,8 @@ app.use(function (req, res, next) {
     next();
     return;
   }
+
+
   if (req.path.startsWith("/api/")) {
     res.status(401).json({ error: "Login required" });
     return
@@ -86,6 +88,13 @@ let inventory = {
 };
 
 let neededTires = {
+  westMemphis: [],
+  marion: []
+};
+
+// Every sale ever made. The page only shows this month's (see /sales below),
+// so the list "resets" each month but old months are still saved.
+let sales = {
   westMemphis: [],
   marion: []
 };
@@ -129,6 +138,24 @@ function saveNeeded(location) {
   } else {
     saveList("needed-marion", neededTires.marion)
   }
+}
+
+function saveSales(location) {
+  if (location === "westMemphis") {
+    saveList("sales", sales.westMemphis)
+  } else {
+    saveList("sales-marion", sales.marion)
+  }
+}
+
+// "2026-12" for a date, using the shop's time zone (Memphis = Central time)
+function monthOf(date) {
+  let parts = new Date(date).toLocaleDateString("en-CA", {
+    timeZone: "America/Chicago",
+    year: "numeric",
+    month: "2-digit"
+  });
+  return parts.slice(0, 7);
 }
 
 app.get("/", function (req, res) {
@@ -263,8 +290,54 @@ app.post("/api/:location/inventory/:id/sell", function (req, res) {
 
   saveTires(location);
   console.log("Sold:", amount, "of", id);
-  res.json({ ok: true });
+
+  // 1) Write it in the sales list: how many, when, and how much money
+  let sale = {
+    id: Date.now(),
+    date: new Date().toISOString(),
+    brand: tire.brand,
+    size: tire.size,
+    condition: tire.condition,
+    amount: amount
+  };
+  if (tire.condition === "New") {
+    sale.price = Number(tire.price);
+    sale.total = Number(tire.price) * amount;
+  }
+  sales[location].push(sale);
+  saveSales(location);
+
+  // 2) Add it to the Needed list (if it's already there, just add to its number)
+  let needed = neededTires[location].find(function (item) {
+    return String(item.brand).trim().toLowerCase() === String(tire.brand).trim().toLowerCase() &&
+      String(item.size).trim().toLowerCase() === String(tire.size).trim().toLowerCase() &&
+      item.type === tire.condition;
+  });
+  if (needed) {
+    needed.number = Number(needed.number) + amount;
+  } else {
+    neededTires[location].push({
+      id: Date.now() + 1,
+      brand: tire.brand,
+      size: tire.size,
+      number: amount,
+      type: tire.condition
+    });
+  }
+  saveNeeded(location);
+
+  res.json({ ok: true, sale: sale });
 })
+
+// This month's sales only (newest first). A new month starts with an empty list.
+app.get("/api/:location/sales", function (req, res) {
+  let location = req.params.location;
+  let thisMonth = monthOf(Date.now());
+  let list = sales[location].filter(function (sale) {
+    return monthOf(sale.date) === thisMonth;
+  });
+  res.json(list.reverse());
+});
 
 app.get("/api/:location/needed", function (req, res) {
   let location = req.params.location;
@@ -298,7 +371,7 @@ app.delete("/api/:location/needed/:id", function (req, res) {
 async function start() {
   await client.connect();
   store =
-    client.db("tireExpress").collection("store");
+    client.db(process.env.DB_NAME || "tireExpress").collection("store");
   console.log("Connected to MongoDB 🍃");
 
   inventory.westMemphis = await loadList("inventory", "data.json");
@@ -306,6 +379,9 @@ async function start() {
 
   neededTires.westMemphis = await loadList("needed", "needed.json");
   neededTires.marion = await loadList("needed-marion", "needed-marion.json");
+
+  sales.westMemphis = await loadList("sales", "sales.json");
+  sales.marion = await loadList("sales-marion", "sales-marion.json");
 
   let port = process.env.PORT || 3000;
   app.listen(port, function () {

@@ -126,6 +126,33 @@ inventoryTitle.className = "inventory";
 inventoryTitle.textContent = "Inventory";
 inventorySection.append(inventoryTitle);
 
+let newTitle = document.createElement("h3");
+newTitle.className = "new-title";
+newTitle.textContent = "New Tires";
+inventorySection.append(newTitle);
+
+let totalNew = document.createElement("p");
+totalNew.className = "total-new";
+inventorySection.append(totalNew);
+
+let totalUsed = document.createElement("p");
+totalUsed.className = "total-used";
+
+function renderTotal() {
+  let count = 0;
+  let usedCount = 0;
+
+  for (let tire of inventory) {
+    if (tire.condition === "New") {
+      count = count + tire.quantity;
+    } else if (tire.condition === "Used") {
+      usedCount = usedCount + tire.quantity;
+    }
+  }
+  totalNew.textContent = "Total number of new tires: " + count
+  totalUsed.textContent = "Total number of used tires: " + usedCount;
+}
+
 //-- Add to the Inventory --//
 let addSection = document.createElement("div");
 addSection.className = "add-section";
@@ -195,9 +222,36 @@ let addMsg = document.createElement("p");
 addMsg.className = "add-msg";
 addSection.append(addMsg);
 
+// Column names above each table
+function makeTableHead(labels) {
+  let head = document.createElement("div");
+  head.className = "table-head";
+  for (let label of labels) {
+    let cell = document.createElement("span");
+    cell.textContent = label;
+    head.append(cell);
+  }
+  return head;
+}
+
+inventorySection.append(makeTableHead(["Size", "Brand", "Qty", "Price", ""]));
+
 let addList = document.createElement("ol");
 addList.className = "add-list";
 inventorySection.append(addList);
+
+let usedTitle = document.createElement("h3");
+usedTitle.className = "used-title";
+usedTitle.textContent = "Used Tires";
+inventorySection.append(usedTitle);
+
+inventorySection.append(totalUsed);
+
+inventorySection.append(makeTableHead(["Size", "Brand", "Qty", "", ""]));
+
+let usedList = document.createElement("ol");
+usedList.className = "used-list";
+inventorySection.append(usedList);
 
 let editIndex = null;
 let editItem = null;
@@ -211,7 +265,7 @@ function renderItem(list) {
   let deleteBtn = document.createElement("input");
   deleteBtn.className = "delete-btn";
   deleteBtn.type = "button";
-  deleteBtn.value = "Delete";
+  deleteBtn.value = "🗑";
 
   deleteBtn.addEventListener("click", function () {
     fetch("/api/" + shopLocation + "/inventory/" + list.id, {
@@ -229,8 +283,8 @@ function renderItem(list) {
   let editBtn = document.createElement("input");
   editBtn.className = "edit-btn";
   editBtn.type = "button";
-  editBtn.value = "Edit";
-
+  editBtn.value = "✎";
+  
   editBtn.addEventListener("click", function () {
     editItem = itemsList;
     addSection.hidden = false;
@@ -252,13 +306,19 @@ function renderItem(list) {
   let details = document.createElement("div");
   details.className = "tire-details";
 
-  let chips = [list.size, list.quantity + " tires", list.condition];
+  let chips = [list.size, String(list.quantity), list.condition];
   for (let text of chips) {
     let chip = document.createElement("span");
     chip.className = "chip";
     chip.textContent = text;
     if (text === list.condition) {
       chip.classList.add("chip-" + list.condition.toLowerCase());
+    }
+    if (text === list.size) {
+      chip.classList.add("chip-size");
+    }
+    if (text === String(list.quantity)) {
+      chip.classList.add("chip-qty");
     }
     details.append(chip);
   }
@@ -278,8 +338,13 @@ function renderItem(list) {
   buttons.append(deleteBtn);
   buttons.append(editBtn);
 
-  addList.append(itemsList);
+  if (list.condition === "New") {
+    addList.append(itemsList);
+  } else {
+    usedList.append(itemsList);
+  }
   itemsList.append(buttons);
+
 }
 
 addBtn.addEventListener("click", function () {
@@ -331,7 +396,8 @@ addBtn.addEventListener("click", function () {
       })
       .then(function (tires) {
         inventory = tires;
-        addList.textContent = "";           // clear the list on the page
+        addList.textContent = "";
+        usedList.textContent = "";           // clear the list on the page
         for (let tire of inventory) {
           renderItem(tire);                 // draw it again from the server's data
         }
@@ -352,6 +418,7 @@ addBtn.addEventListener("click", function () {
       .then(function (tires) {
         inventory = tires;
         addList.textContent = "";
+        usedList.textContent = "";
         for (let tires of inventory) {
           renderItem(tires);
         }
@@ -403,35 +470,66 @@ search.placeholder = "Search for Tire"
 searchSection.append(search);
 
 
+// Column names above the results (hidden until something is found)
+let searchHead = makeTableHead(["Size", "Brand", "Qty", "Price"]);
+searchHead.hidden = true;
+searchSection.append(searchHead);
+
 let searchResults = document.createElement("ul");
 searchResults.className = "search-results";
 searchSection.append(searchResults);
 
+// One tire = one table row: size, brand, qty, price, New/Used
+// (used by both Search and Sell)
+function makeTireRow(tire) {
+  let row = document.createElement("li");
+  row.className = "items-list search-row";
+
+  let size = document.createElement("span");
+  size.className = "chip chip-size";
+  size.textContent = tire.size;
+
+  let name = document.createElement("div");
+  name.className = "tire-name";
+  name.textContent = tire.brand;
+
+  let qty = document.createElement("span");
+  qty.className = "chip chip-qty";
+  qty.textContent = tire.quantity;
+
+  let price = document.createElement("div");
+  price.className = "tire-price";
+  if (tire.condition === "New") {
+    price.textContent = `$${tire.price}`;
+  }
+
+  let condition = document.createElement("span");
+  condition.className = "chip chip-" + tire.condition.toLowerCase();
+  condition.textContent = tire.condition;
+
+  row.append(size, name, qty, price, condition);
+  return row;
+}
+
+// Does this tire match what was typed? (words in any order, 2255018 finds 225/50R18)
+function tireMatches(tire, text) {
+  let words = text.toLowerCase().trim().split(" ");
+  let sizeNumbers = tire.size.replace(/[^0-9]/g, "");
+  let allInfo = (tire.brand + " " + tire.size + " " + tire.condition + " " + sizeNumbers).toLowerCase();
+  return words.every(word => allInfo.includes(word));
+}
+
 search.addEventListener("input", function () {
   let text = search.value.toLowerCase().trim();
   searchResults.textContent = "";
+  searchHead.hidden = true;
 
   if (text === "") return;
-  let words = text.split(" ");
 
   for (let tire of inventory) {
-    let sizeNumbers = tire.size.replace(/[^0-9]/g, "");
-    let allInfo = (tire.brand + " " + tire.size + " " + tire.condition + " " + sizeNumbers).toLowerCase();
-
-    if (words.every(word => allInfo.includes(word))) {
-      let list = document.createElement("li");
-      list.className = "list";
-
-      list.textContent = `
-      Name of the Brand: ${tire.brand} |
-      Size Number: ${tire.size} |
-      Number of Tires: ${tire.quantity} |
-      Condition of Tires: ${tire.condition}`;
-
-      if (tire.condition === "New") {
-        list.textContent += ` | Price of Tire: $${tire.price}`;
-      }
-      searchResults.append(list);
+    if (tireMatches(tire, text)) {
+      searchResults.append(makeTireRow(tire));
+      searchHead.hidden = false;
     }
   }
   if (searchResults.children.length === 0) {
@@ -457,39 +555,64 @@ sellSection.append(sellTitle);
 let filterSell = document.createElement("input");
 filterSell.className = "filter-sell";
 filterSell.type = "text";
-filterSell.placeholder = "Name of Tire";
+filterSell.placeholder = "Find the tire (size or brand)";
 sellSection.append(filterSell);
 
 filterSell.addEventListener("input", updatedSellOption);
 
-let selectType = document.createElement("select");
-selectType.className = "select-type";
-sellSection.append(selectType);
+let sellHint = document.createElement("p");
+sellHint.className = "sell-hint";
+sellHint.textContent = "Tap the tire you are selling:";
+sellSection.append(sellHint);
+
+// Same table as Search: tap a row to pick that tire
+let sellHead = makeTableHead(["Size", "Brand", "Qty", "Price"]);
+sellSection.append(sellHead);
+
+let sellRows = document.createElement("ul");
+sellRows.className = "search-results sell-rows";
+sellSection.append(sellRows);
+
+let selectedSellId = null;
 
 function updatedSellOption() {
   let filter = filterSell.value.toLowerCase().trim();
-  selectType.textContent = "";
+  sellRows.textContent = "";
+
+  // The picked tire might be gone (sold out, deleted, other location)
+  let stillThere = inventory.some(function (tire) {
+    return tire.id === selectedSellId;
+  });
+  if (!stillThere) {
+    selectedSellId = null;
+  }
 
   for (let tire of inventory) {
-    if (tire.brand.toLowerCase().includes(filter) ||
-      tire.size.toLowerCase().includes(filter) ||
-      tire.condition.toLowerCase().includes(filter)) {
-      let option = document.createElement("option");
-      option.className = "option";
-      option.value = tire.id;
-      option.textContent = `${tire.brand} | ${tire.size} | ${tire.condition} | ${tire.quantity}`;
-      selectType.append(option);
+    if (filter === "" || tireMatches(tire, filter)) {
+      let row = makeTireRow(tire);
+      if (tire.id === selectedSellId) {
+        row.classList.add("selected");
+      }
+      row.addEventListener("click", function () {
+        selectedSellId = tire.id;
+        updatedSellOption();
+        sellInput.focus();
+      });
+      sellRows.append(row);
     }
   }
 
-  if (selectType.children.length === 0) {
-    let option = document.createElement("option");
-    option.textContent = "No Tires Found"
-    selectType.append(option);
+  sellHead.hidden = sellRows.children.length === 0;
+  if (sellRows.children.length === 0) {
+    let noTire = document.createElement("li");
+    noTire.className = "no-tire";
+    noTire.textContent = "No Tires Found";
+    sellRows.append(noTire);
   }
-
+  renderTotal();
 }
 updatedSellOption();
+
 
 let sellInput = document.createElement("input");
 sellInput.className = "sell-input";
@@ -509,44 +632,105 @@ let sellMsg = document.createElement("p");
 sellMsg.className = "sell-msg";
 sellSection.append(sellMsg);
 
+sellInput.addEventListener("keydown", function (event) {
+  if (event.key === "Enter") {
+    event.preventDefault();
+    sellBtn.click();
+  }
+});
+
 sellBtn.addEventListener("click", function () {
-  let id = selectType.value;
   let amount = Number(sellInput.value);
 
-  if (amount <= 0) return;
+  if (selectedSellId === null) {
+    alert("Tap the tire you are selling first");
+    return;
+  }
+  if (amount <= 0) {
+    alert("Please enter how many tires you sold");
+    return;
+  }
 
-  fetch("/api/" + shopLocation + "/inventory/" + id + "/sell", {
+  fetch("/api/" + shopLocation + "/inventory/" + selectedSellId + "/sell", {
     method: "POST",
     headers: { "Content-Type": "application/json" },
     body: JSON.stringify({ amount: amount })
   })
-
     .then(function (response) {
       if (!response.ok) {
         alert("Not enough tires to sell");
+        return;
       }
-      return fetch("/api/" + shopLocation + "/inventory")
-    })
-
-    .then(function (response) {
-      return response.json();
-    })
-
-    .then(function (tires) {
-      inventory = tires;
-      addList.textContent = "";
-      for (let tire of inventory) {
-        renderItem(tire);
-      }
-      updatedSellOption();
-    })
-
-  sellMsg.textContent = "Inventory Was Updated";
-
-  setTimeout(function () {
-    sellMsg.textContent = "";
-  }, 3000)
+      sellMsg.textContent = "Sold " + amount + " — added to Needed and to this month's sales";
+      setTimeout(function () {
+        sellMsg.textContent = "";
+      }, 3000);
+      sellInput.value = "";
+      loadLists();      // redraw inventory, needed list and sales
+    });
 });
+
+//-- Sold This Month --//
+let salesTitle = document.createElement("h3");
+salesTitle.className = "sales-title";
+sellSection.append(salesTitle);
+
+let salesSummary = document.createElement("p");
+salesSummary.className = "sales-summary";
+sellSection.append(salesSummary);
+
+let salesHead = makeTableHead(["Date", "Tire", "Sold", "Total"]);
+salesHead.classList.add("sales-head");
+sellSection.append(salesHead);
+
+let salesList = document.createElement("ul");
+salesList.className = "search-results sales-list";
+sellSection.append(salesList);
+
+let sales = [];
+
+function renderSales() {
+  let monthName = new Date().toLocaleDateString("en-US", { month: "long" });
+  salesTitle.textContent = "Sold in " + monthName;
+  salesList.textContent = "";
+
+  let tireCount = 0;
+  let money = 0;
+
+  for (let sale of sales) {
+    tireCount = tireCount + sale.amount;
+    if (sale.total) {
+      money = money + sale.total;
+    }
+
+    let row = document.createElement("li");
+    row.className = "items-list sales-row";
+
+    let date = document.createElement("span");
+    date.className = "sale-date";
+    date.textContent = new Date(sale.date).toLocaleDateString("en-US", { month: "short", day: "numeric" });
+
+    let tire = document.createElement("div");
+    tire.className = "tire-name";
+    tire.textContent = sale.size + " " + sale.brand;
+
+    let amount = document.createElement("span");
+    amount.className = "chip chip-qty";
+    amount.textContent = sale.amount;
+
+    let total = document.createElement("div");
+    total.className = "tire-price";
+    total.textContent = sale.total ? "$" + sale.total : "Used";
+
+    row.append(date, tire, amount, total);
+    salesList.append(row);
+  }
+
+  salesHead.hidden = sales.length === 0;
+  salesSummary.textContent = sales.length === 0
+    ? "No tires sold yet this month"
+    : tireCount + " tires sold · $" + money + " (new tires)";
+}
 
 
 //-- Needed Section --//
@@ -683,6 +867,7 @@ neededBtn.addEventListener("click", function () {
 
 function loadLists() {
   addList.textContent = "";
+  usedList.textContent = "";
   neededList.textContent = "";
 
   fetch("/api/" + shopLocation + "/needed")
@@ -706,6 +891,15 @@ function loadLists() {
         renderItem(tire);
       }
       updatedSellOption();
+    });
+
+  fetch("/api/" + shopLocation + "/sales")
+    .then(function (response) {
+      return response.json();
+    })
+    .then(function (list) {
+      sales = list;
+      renderSales();
     });
 }
 

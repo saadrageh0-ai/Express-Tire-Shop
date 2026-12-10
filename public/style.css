@@ -4,22 +4,35 @@
 
 /*--- 🎨 Colors and sizes for the whole app, in one place ---*/
 :root {
-  color-scheme: dark;     /* makes the phone's own controls dark too */
+  color-scheme: dark;
+  /* makes the phone's own controls dark too */
 
-  --bg: #0f1115;          /* page background, almost black */
-  --panel: #181b21;       /* boxes */
-  --panel-2: #20242c;     /* cards and inputs inside boxes */
-  --border: #2c313a;      /* soft lines */
-  --text: #e8eaed;        /* main text */
-  --muted: #9aa0a8;       /* secondary text */
-  --accent: #ffb020;      /* amber, the one bright color */
-  --accent-text: #111;    /* text on top of amber */
-  --danger: #ff5c5c;      /* delete */
-  --new: #3ddc84;         /* New tires */
-  --used: #c7a6ff;        /* Used tires */
+  --bg: #ffffff;
+  /* page background, almost black */
+  --panel: #ffffff;
+  /* boxes */
+  --panel-2: #f4f4f5;
+  /* cards and inputs inside boxes */
+  --border: #e2e2e5;
+  /* soft lines */
+  --text: #1a1a1a;
+  /* main text */
+  --muted: #6b6b70;
+  /* secondary text */
+  --accent: #d71920;
+  /* amber, the one bright color */
+  --accent-text: #ffffff;
+  /* text on top of amber */
+  --danger: #b3141a;
+  /* delete */
+  --new: #18884a;
+  /* New tires */
+  --used: #6a3fc4;
+  /* Used tires */
 
   --radius: 14px;
-  --tap: 48px;            /* smallest size for anything you tap */
+  --tap: 48px;
+  /* smallest size for anything you tap */
 }
 
 /*--- Page ---*/
@@ -44,15 +57,28 @@ body {
   gap: 16px;
 }
 
-.intro             { order: 1; }
-.menu              { order: 2; }
+.intro {
+  order: 1;
+}
+
+.menu {
+  order: 2;
+}
+
 .add-section,
 .search-section,
 .sell-section,
-.needed-section    { order: 3; }
-.inventory-section { order: 4; }
+.needed-section {
+  order: 3;
+}
 
-h1, h2, h3 {
+.inventory-section {
+  order: 4;
+}
+
+h1,
+h2,
+h3 {
   line-height: 1.2;
 }
 
@@ -191,8 +217,15 @@ h1, h2, h3 {
 }
 
 @keyframes slideIn {
-  from { opacity: 0; transform: translateX(-10px); }
-  to   { opacity: 1; transform: translateX(0); }
+  from {
+    opacity: 0;
+    transform: translateX(-10px);
+  }
+
+  to {
+    opacity: 1;
+    transform: translateX(0);
+  }
 }
 
 /*--- Every box: Inventory, Add, Search, Sell, Need ---*/
@@ -235,8 +268,15 @@ h1, h2, h3 {
 }
 
 @keyframes fadeIn {
-  from { opacity: 0; transform: translateY(-6px); }
-  to   { opacity: 1; transform: translateY(0); }
+  from {
+    opacity: 0;
+    transform: translateY(-6px);
+  }
+
+  to {
+    opacity: 1;
+    transform: translateY(0);
+  }
 }
 
 /* Box titles */
@@ -342,8 +382,33 @@ h1, h2, h3 {
   display: none;
 }
 
+/*--- New / Used section titles and totals ---*/
+.new-title,
+.used-title {
+  margin: 18px 0 2px;
+  font-size: 1.2rem;
+  font-weight: 800;
+}
+
+.new-title {
+  color: var(--new);
+}
+
+.used-title {
+  color: var(--used);
+}
+
+.total-new,
+.total-used {
+  margin: 0 0 10px;
+  color: var(--muted);
+  font-size: 0.9rem;
+  font-weight: 600;
+}
+
 /*--- Inventory cards ---*/
-.add-list {
+.add-list,
+.used-list {
   display: grid;
   grid-template-columns: 1fr;
   gap: 10px;
@@ -393,6 +458,15 @@ h1, h2, h3 {
   color: var(--text);
   font-size: 0.8rem;
   font-weight: 600;
+}
+
+/* Tire size: the biggest, boldest thing on the card */
+.chip-size {
+  font-size: 1.3rem;
+  font-weight: 800;
+  color: var(--text);
+  background: none;
+  padding: 0;
 }
 
 .chip-new {
@@ -493,6 +567,7 @@ h1, h2, h3 {
 
 /*--- 🖱️ Computers: hover effects (phones skip these) ---*/
 @media (hover: hover) {
+
   .logout-btn:hover,
   .menu-choices input:hover {
     border-color: var(--accent);
@@ -528,8 +603,302 @@ h1, h2, h3 {
   body {
     max-width: 900px;
   }
+}
 
-  .add-list {
-    grid-template-columns: 1fr 1fr;
+/*--- 📋 Table layout: column names on top, one line per tire ---*/
+/* These come last, so they win over the card styles above */
+
+/* Same columns for the header and every row:
+   Size | Brand | Qty | Price | buttons */
+.table-head,
+.items-list {
+  display: grid;
+  grid-template-columns: 6rem 1fr 2rem 3rem 36px;
+  grid-template-areas: "size brand qty price buttons";
+  align-items: center;
+  gap: 6px;
+  padding: 8px 10px;
+}
+
+/* Header row: small gray capital letters */
+.table-head {
+  margin-top: 6px;
+  background: var(--panel-2);
+  border: 1px solid var(--border);
+  border-radius: var(--radius) var(--radius) 0 0;
+  color: var(--muted);
+  font-size: 0.75rem;
+  font-weight: 700;
+  letter-spacing: 0.06em;
+  text-transform: uppercase;
+}
+
+/* Numbers line up on the right, like a spreadsheet */
+.table-head span:nth-child(3),
+.table-head span:nth-child(4) {
+  text-align: right;
+}
+
+/* The list is the body of the table */
+.add-list,
+.used-list {
+  gap: 0;
+  background: var(--panel);
+  border: 1px solid var(--border);
+  border-top: none;
+  border-radius: 0 0 var(--radius) var(--radius);
+  overflow: hidden;
+}
+
+/* An empty table: show a short note instead of nothing */
+.add-list:empty::after,
+.used-list:empty::after {
+  content: "No tires yet";
+  display: block;
+  padding: 12px;
+  color: var(--muted);
+  font-size: 0.9rem;
+}
+
+/* One tire = one line, with a thin line between tires */
+.items-list {
+  min-height: 52px;
+  border: none;
+  border-bottom: 1px solid var(--border);
+  border-radius: 0;
+}
+
+.items-list:last-child {
+  border-bottom: none;
+}
+
+/* Every other row a little gray, so your eye can follow the line */
+.items-list:nth-child(even) {
+  background: color-mix(in srgb, var(--panel-2) 60%, transparent);
+}
+
+/* Lets the chips sit in the row's columns directly */
+.tire-details {
+  display: contents;
+}
+
+/* Put each piece in its column */
+.chip-size {
+  grid-area: size;
+  font-size: 0.95rem;
+  white-space: nowrap;
+}
+
+.tire-name {
+  grid-area: brand;
+  font-size: 0.95rem;
+  font-weight: 500;
+  line-height: 1.25;
+}
+
+.chip-qty {
+  grid-area: qty;
+  justify-self: end;
+  padding: 0;
+  background: none;
+  font-size: 1rem;
+  font-weight: 800;
+}
+
+.tire-price {
+  grid-area: price;
+  justify-self: end;
+  font-size: 0.95rem;
+}
+
+.item-buttons {
+  grid-area: buttons;
+  flex-direction: column;     /* phone: buttons stacked, to leave room for the brand */
+  gap: 4px;
+}
+
+/* The section title already says New or Used */
+.chip-new,
+.chip-used {
+  display: none;
+}
+
+/* Small square icon buttons */
+.edit-btn,
+.delete-btn {
+  flex: none;
+  width: 36px;
+  min-height: 32px;
+  padding: 0;
+  font-size: 1rem;
+}
+
+/* Computers: more room, so wider columns and bigger buttons */
+@media (min-width: 700px) {
+  .table-head,
+  .items-list {
+    grid-template-columns: 8rem 1fr 4rem 5rem 96px;
+    padding: 10px 16px;
+    gap: 12px;
+  }
+
+  .item-buttons {
+    flex-direction: row;      /* computer: buttons side by side */
+    justify-content: flex-end;
+  }
+
+  .edit-btn,
+  .delete-btn {
+    width: 44px;
+    min-height: 40px;
+  }
+}
+
+/*--- 🔍 Search results: same table look as the inventory ---*/
+
+/* A hidden header row stays hidden (display: grid would show it) */
+.table-head[hidden] {
+  display: none;
+}
+
+/* 4 columns: Size | Brand (New/Used under it) | Qty | Price */
+.search-section .table-head,
+.search-row {
+  grid-template-columns: 6rem minmax(0, 1fr) 2rem 3rem;
+  grid-template-areas:
+    "size brand     qty price"
+    "size condition qty price";
+  row-gap: 2px;
+}
+
+.search-section .table-head {
+  margin-top: 0;
+  grid-template-areas: "size brand qty price";
+}
+
+/* The results list becomes the body of the table, right under the header */
+.search-section .search-results {
+  gap: 0;
+  margin-top: -10px;
+}
+
+.search-results:has(.items-list) {
+  background: var(--panel);
+  border: 1px solid var(--border);
+  border-top: none;
+  border-radius: 0 0 var(--radius) var(--radius);
+  overflow: hidden;
+}
+
+/* Small New / Used tag under the brand */
+.search-row .chip-new,
+.search-row .chip-used {
+  display: inline-block;
+  grid-area: condition;
+  justify-self: start;
+  padding: 1px 8px;
+  font-size: 0.75rem;
+}
+
+.search-row .tire-name {
+  align-self: end;
+}
+
+/* "No Tire Found" */
+.search-results .no-tire {
+  padding: 12px 4px;
+}
+
+@media (min-width: 700px) {
+  .search-section .table-head,
+  .search-row {
+    grid-template-columns: 8rem minmax(0, 1fr) 4rem 5rem;
+  }
+}
+
+/*--- 💰 Sell: same table as Search, tap a row to pick the tire ---*/
+.sell-section .table-head,
+.sell-section .search-row {
+  grid-template-columns: 6rem minmax(0, 1fr) 2rem 3rem;
+  grid-template-areas:
+    "size brand     qty price"
+    "size condition qty price";
+  row-gap: 2px;
+}
+
+.sell-section .table-head {
+  margin-top: 0;
+  grid-template-areas: "size brand qty price";
+}
+
+/* Table body sits right under its header */
+.sell-section .search-results {
+  gap: 0;
+  margin-top: -10px;
+}
+
+/* Long inventory: the pick list scrolls instead of making the page huge */
+.sell-rows {
+  max-height: 320px;
+  overflow-y: auto !important;
+}
+
+.sell-rows .search-row {
+  cursor: pointer;
+}
+
+/* The tire you tapped: red outline + light red background */
+.sell-rows .search-row.selected {
+  background: color-mix(in srgb, var(--accent) 10%, var(--panel));
+  box-shadow: inset 4px 0 0 var(--accent);
+}
+
+.sell-hint {
+  margin: 0;
+  color: var(--muted);
+  font-size: 0.9rem;
+}
+
+/*--- 📅 Sold this month ---*/
+.sales-title {
+  margin: 14px 0 0;
+  font-size: 1.1rem;
+  font-weight: 800;
+}
+
+.sales-summary {
+  margin: 0;
+  color: var(--muted);
+  font-size: 0.9rem;
+  font-weight: 600;
+}
+
+/* 4 columns: Date | Tire | Sold | Total */
+.sell-section .sales-head,
+.sales-row {
+  grid-template-columns: 3.4rem minmax(0, 1fr) 2.4rem 3.6rem;
+  grid-template-areas: "date brand qty price";
+}
+
+.sale-date {
+  grid-area: date;
+  color: var(--muted);
+  font-size: 0.85rem;
+  font-weight: 600;
+}
+
+.sales-row .tire-price {
+  color: var(--text);
+}
+
+@media (min-width: 700px) {
+  .sell-section .table-head,
+  .sell-section .search-row {
+    grid-template-columns: 8rem minmax(0, 1fr) 4rem 5rem;
+  }
+
+  .sell-section .sales-head,
+  .sales-row {
+    grid-template-columns: 5rem minmax(0, 1fr) 4rem 5rem;
   }
 }
