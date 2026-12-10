@@ -7,20 +7,20 @@
 
         <!-- The styles live here (not in style.css), because style.css is
              behind the login guard and can't load before you log in.
-             Colors match the dark theme in public/style.css. -->
+             Colors match the red & white theme in public/style.css. -->
         <style>
             :root {
-                color-scheme: dark;
+                color-scheme: light;
 
-                --bg: #0f1115;
-                --panel: #181b21;
-                --panel-2: #20242c;
-                --border: #2c313a;
-                --text: #e8eaed;
-                --muted: #9aa0a8;
-                --accent: #ffb020;
-                --accent-text: #111;
-                --danger: #ff5c5c;
+                --bg: #ffffff;
+                --panel: #ffffff;
+                --panel-2: #f4f4f5;
+                --border: #e2e2e5;
+                --text: #1a1a1a;
+                --muted: #6b6b70;
+                --accent: #d71920;
+                --accent-text: #ffffff;
+                --danger: #b3141a;
             }
 
             * {
@@ -47,6 +47,8 @@
                 background: var(--panel);
                 border: 1px solid var(--border);
                 border-radius: 16px;
+                border-top: 4px solid var(--accent);
+                box-shadow: 0 8px 30px rgba(0, 0, 0, 0.08);
                 text-align: center;
                 animation: fadeIn 0.4s ease;
             }
@@ -101,7 +103,7 @@
             input:focus {
                 outline: none;
                 border-color: var(--accent);
-                box-shadow: 0 0 0 3px rgba(255, 176, 32, 0.25);
+                box-shadow: 0 0 0 3px rgba(215, 25, 32, 0.2);
             }
 
             button {
@@ -132,7 +134,7 @@
                 margin: 16px 0 0;
                 padding: 10px 12px;
                 border-radius: 10px;
-                background: rgba(255, 92, 92, 0.12);
+                background: rgba(179, 20, 26, 0.08);
                 color: var(--danger);
                 font-weight: 600;
                 animation: shake 0.4s ease;
