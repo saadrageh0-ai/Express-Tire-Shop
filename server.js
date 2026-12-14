@@ -78,7 +78,7 @@ app.use(express.static("public"));
 //--- Database (MongoDB) ---//
 const { MongoClient } =
   require("mongodb");
-const client = new
+let client = new
   MongoClient(process.env.MONGODB_URI);
 let store;
 
@@ -368,20 +368,45 @@ app.delete("/api/:location/needed/:id", function (req, res) {
   res.json({ ok: true });
 });
 
+// Connect to MongoDB and load all the lists.
+// If the database can't be reached, wait 10 seconds and try again
+// (instead of crashing the whole server, which made the site show 503).
+async function connectAndLoad() {
+  let attempt = 1;
+
+  while (true) {
+    try {
+      await client.connect();
+      store =
+        client.db(process.env.DB_NAME || "tireExpress").collection("store");
+      console.log("Connected to MongoDB 🍃");
+
+      inventory.westMemphis = await loadList("inventory", "data.json");
+      inventory.marion = await loadList("inventory-marion", "marion.json");
+
+      neededTires.westMemphis = await loadList("needed", "needed.json");
+      neededTires.marion = await loadList("needed-marion", "needed-marion.json");
+
+      sales.westMemphis = await loadList("sales", "sales.json");
+      sales.marion = await loadList("sales-marion", "sales-marion.json");
+      return;
+    } catch (error) {
+      console.log("Could not reach MongoDB (try " + attempt + "):", error.message);
+      console.log("Trying again in 10 seconds...");
+      attempt = attempt + 1;
+
+      // Start fresh with a new connection for the next try
+      await client.close().catch(function () { });
+      client = new MongoClient(process.env.MONGODB_URI);
+      await new Promise(function (resolve) {
+        setTimeout(resolve, 10000);
+      });
+    }
+  }
+}
+
 async function start() {
-  await client.connect();
-  store =
-    client.db(process.env.DB_NAME || "tireExpress").collection("store");
-  console.log("Connected to MongoDB 🍃");
-
-  inventory.westMemphis = await loadList("inventory", "data.json");
-  inventory.marion = await loadList("inventory-marion", "marion.json");
-
-  neededTires.westMemphis = await loadList("needed", "needed.json");
-  neededTires.marion = await loadList("needed-marion", "needed-marion.json");
-
-  sales.westMemphis = await loadList("sales", "sales.json");
-  sales.marion = await loadList("sales-marion", "sales-marion.json");
+  await connectAndLoad();
 
   let port = process.env.PORT || 3000;
   app.listen(port, function () {
