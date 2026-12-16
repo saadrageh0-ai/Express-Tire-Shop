@@ -2,10 +2,10 @@
 // right away even while the Render server is asleep.
 // (The tire lists are saved by app.js in localStorage, not here.)
 //
-// RULE: when you change index.html, style.css or app.js, bump this number.
-const BOX = "tire-v1";
+// RULE: when you change index.html, style.css, app.js or logo.svg, bump this number.
+const BOX = "tire-v2";
 
-const FILES = ["/", "/style.css", "/app.js"];
+const FILES = ["/", "/style.css", "/app.js", "/logo.svg"];
 
 // Only keep answers that really came from our server.js. While the server is
 // waking up, Render can answer with its own "loading" page: never save that.

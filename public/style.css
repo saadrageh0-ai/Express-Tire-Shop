@@ -920,3 +920,11 @@ h3 {
 .waiting .used-list:empty::after {
   content: "Waiting for the server...";
 }
+
+/*--- 🛞 Logo at the top ---*/
+.logo {
+  display: block;
+  height: 60px;
+  width: auto;
+  max-width: 100%;
+}

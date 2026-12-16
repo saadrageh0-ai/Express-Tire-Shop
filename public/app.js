@@ -9,8 +9,13 @@ document.body.append(intro);
 
 let title = document.createElement("h1");
 title.className = "title";
-title.textContent = "Express Tire Shop Inventory";
 intro.append(title);
+
+let logo = document.createElement("img");
+logo.className = "logo";
+logo.src = "/logo.svg";
+logo.alt = "Express Tire Shop";
+title.append(logo);
 
 let dayOfTheWeek = ["Sunday", "Monday", "Tuesday", "Wednesday", "Thursday", "Friday", "Saturday"];
 

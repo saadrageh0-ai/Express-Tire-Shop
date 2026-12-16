@@ -42,6 +42,12 @@ function readTicket(req) {
   return null;
 }
 
+// The phone asks for the home screen icon without being logged in, so these
+// 3 files are allowed before the login check. They hold nothing private.
+app.get(["/icon-180.png", "/icon-512.png", "/manifest.json"], function (req, res) {
+  res.sendFile(__dirname + "/public" + req.path);
+});
+
 app.get("/login", function (req, res) {
   res.sendFile(__dirname + "/views/login.html");
 });
