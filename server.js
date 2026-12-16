@@ -8,6 +8,12 @@ app.use(express.json());
 app.use(express.urlencoded({ extended: false }));
 app.set("trust proxy", 1);
 
+// A mark on every answer, so sw.js can tell our pages from Render's loading page
+app.use(function (req, res, next) {
+  res.set("X-Tire-App", "1");
+  next();
+});
+
 const WEEK = 7 * 24 * 60 * 60 * 1000;
 
 function makeTicket() {

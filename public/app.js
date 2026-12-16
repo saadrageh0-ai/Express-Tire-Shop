@@ -268,16 +268,7 @@ function renderItem(list) {
   deleteBtn.value = "🗑";
 
   deleteBtn.addEventListener("click", function () {
-    fetch("/api/" + shopLocation + "/inventory/" + list.id, {
-      method: "DELETE"
-    })
-      .then(function () {
-        inventory = inventory.filter(function (tire) {
-          return tire.id !== list.id
-        });
-        updatedSellOption();
-        itemsList.remove();
-      })
+    sendToServer("/inventory/" + list.id, "DELETE");
   });
 
   let editBtn = document.createElement("input");
@@ -382,69 +373,37 @@ addBtn.addEventListener("click", function () {
     list.price = Number(addPrice.value);
   }
 
+  let message = `Brand: ${list.brand} | Size: ${list.size} | Number: ${list.quantity} | Condition: ${list.condition}`;
+  if (list.condition === "New") {
+    message += ` | Price: $${list.price}`;
+  }
+
+  let saving;
   if (editIndex === null) {
-    fetch("/api/" + shopLocation + "/inventory", {
-      method: "POST",
-      headers: { "Content-Type": "application/json" },
-      body: JSON.stringify(list)
-    })
-      .then(function () {
-        return fetch("/api/" + shopLocation + "/inventory");     // ask for the updated list
-      })
-      .then(function (response) {
-        return response.json();
-      })
-      .then(function (tires) {
-        inventory = tires;
-        addList.textContent = "";
-        usedList.textContent = "";           // clear the list on the page
-        for (let tire of inventory) {
-          renderItem(tire);                 // draw it again from the server's data
-        }
-        updatedSellOption();
-      });
+    message += " was added to the inventory";
+    saving = sendToServer("/inventory", "POST", list);
   } else {
-    fetch("/api/" + shopLocation + "/inventory/" + editIndex, {
-      method: "PUT",
-      headers: { "Content-Type": "application/json" },
-      body: JSON.stringify(list)
-    })
-      .then(function () {
-        return fetch("/api/" + shopLocation + "/inventory/");
-      })
-      .then(function (response) {
-        return response.json();
-      })
-      .then(function (tires) {
-        inventory = tires;
-        addList.textContent = "";
-        usedList.textContent = "";
-        for (let tires of inventory) {
-          renderItem(tires);
-        }
-        updatedSellOption();
-      });
+    message += " was updated";
+    saving = sendToServer("/inventory/" + editIndex, "PUT", list);
+  }
+
+  saving.then(function (worked) {
+    if (!worked) return;      // not saved: keep what was typed
+
     editIndex = null;
     editItem = null;
-  }
 
-  addMsg.textContent = `Brand: ${list.brand} | Size: ${list.size} | Number: ${list.quantity} | Condition: ${list.condition}`;
+    addMsg.textContent = message;
+    setTimeout(function () {
+      addMsg.textContent = ""
+    }, 3000)
 
-  if (list.condition === "New") {
-    addMsg.textContent += ` | Price: $${list.price}`;
-  }
-
-  addMsg.textContent += ` was added to the inventory`;
-
-  setTimeout(function () {
-    addMsg.textContent = ""
-  }, 3000)
-
-  addName.value = "";
-  addSize.value = "";
-  addQuantity.value = "";
-  addPrice.value = "";
-  addName.focus();
+    addName.value = "";
+    addSize.value = "";
+    addQuantity.value = "";
+    addPrice.value = "";
+    addName.focus();
+  });
 })
 
 for (let tire of inventory) {
@@ -651,22 +610,14 @@ sellBtn.addEventListener("click", function () {
     return;
   }
 
-  fetch("/api/" + shopLocation + "/inventory/" + selectedSellId + "/sell", {
-    method: "POST",
-    headers: { "Content-Type": "application/json" },
-    body: JSON.stringify({ amount: amount })
-  })
-    .then(function (response) {
-      if (!response.ok) {
-        alert("Not enough tires to sell");
-        return;
-      }
+  sendToServer("/inventory/" + selectedSellId + "/sell", "POST", { amount: amount })
+    .then(function (worked) {
+      if (!worked) return;
       sellMsg.textContent = "Sold " + amount + " — added to Needed and to this month's sales";
       setTimeout(function () {
         sellMsg.textContent = "";
       }, 3000);
       sellInput.value = "";
-      loadLists();      // redraw inventory, needed list and sales
     });
 });
 
@@ -806,15 +757,7 @@ function renderNeeded(tire) {
   li.append(neededDeleteBtn);
 
   neededDeleteBtn.addEventListener("click", function () {
-    fetch("/api/" + shopLocation + "/needed/" + tire.id, {
-      method: "DELETE"
-    })
-      .then(function () {
-        neededTires = neededTires.filter(function (item) {
-          return item.id !== tire.id;
-        });
-        li.remove();
-      });
+    sendToServer("/needed/" + tire.id, "DELETE");
   });
 
 
@@ -846,64 +789,240 @@ neededBtn.addEventListener("click", function () {
     return;
   }
 
-  fetch("/api/" + shopLocation + "/needed", {
-    method: "POST",
-    headers: { "Content-Type": "application/json" },
-    body: JSON.stringify(neededTire)
-  })
-    .then(function (response) {
-      return response.json();
-    })
-    .then(function (savedTire) {
-      neededTires.push(savedTire);
-      renderNeeded(savedTire);
-    });
-
-  neededBrand.value = "";
-  neededSize.value = "";
-  neededQuantity.value = "";
-  neededBrand.focus();
+  sendToServer("/needed", "POST", neededTire).then(function (worked) {
+    if (!worked) return;      // not saved: keep what was typed
+    neededBrand.value = "";
+    neededSize.value = "";
+    neededQuantity.value = "";
+    neededBrand.focus();
+  });
 });
 
-function loadLists() {
+//-- Loading: saved copy first, then the server --//
+// The free server sleeps after 15 minutes. So each phone keeps a copy of the
+// tires in localStorage: we show that right away (you can search it), and
+// replace it as soon as the server answers.
+
+let serverReady = false;    // true = the lists on screen came from the server
+let sending = false;        // true = a change is being saved right now
+let leaving = false;        // true = going to the login page
+let loadNumber = 0;         // so a slow old answer can't replace a newer one
+let lastLoad = 0;
+
+// The note at the top: "Saved list from ..."
+let savedNote = document.createElement("p");
+savedNote.className = "saved-note";
+savedNote.hidden = true;
+intro.append(savedNote);
+
+function readCopy(place) {
+  try {
+    return JSON.parse(localStorage.getItem("tires-" + place));
+  } catch (error) {
+    return null;
+  }
+}
+
+function saveCopy(place, tires, needed) {
+  if (leaving) return;
+  try {
+    localStorage.setItem("tires-" + place, JSON.stringify({
+      time: Date.now(), inventory: tires, needed: needed
+    }));
+  } catch (error) {
+    console.log("Could not save a copy on this phone:", error.message);
+  }
+}
+
+function eraseCopies() {
+  leaving = true;
+  for (let option of locationSelect.options) {
+    localStorage.removeItem("tires-" + option.value);
+  }
+}
+
+function goToLogin() {
+  eraseCopies();
+  location.href = "/login";
+}
+
+// Logging out also removes the saved tires from this phone
+logoutBtn.addEventListener("click", eraseCopies);
+
+function showSavedNote() {
+  let copy = readCopy(shopLocation);
+  if (copy) {
+    let when = new Date(copy.time).toLocaleString("en-US", {
+      month: "short", day: "numeric", hour: "numeric", minute: "2-digit"
+    });
+    savedNote.textContent = "Saved list from " + when + ". You can search. Waking up the server, about a minute...";
+  } else {
+    savedNote.textContent = "Waking up the server, about a minute...";
+  }
+  savedNote.hidden = false;
+}
+
+// Ask the server for one list. Anything that isn't a real answer is an error.
+function getList(place, name) {
+  return fetch("/api/" + place + "/" + name).then(function (response) {
+    if (response.status === 401) goToLogin();
+    if (!response.ok) throw new Error("Server answered " + response.status);
+    return response.json();
+  });
+}
+
+function drawLists(tires, needed) {
+  inventory = tires;
+  neededTires = needed;
+
   addList.textContent = "";
   usedList.textContent = "";
   neededList.textContent = "";
 
-  fetch("/api/" + shopLocation + "/needed")
-    .then(function (response) {
-      return response.json();
-    })
-    .then(function (tires) {
-      neededTires = tires;
-      for (let tires of neededTires) {
-        renderNeeded(tires);
-      }
-    })
+  for (let tire of inventory) {
+    renderItem(tire);
+  }
+  for (let tire of neededTires) {
+    renderNeeded(tire);
+  }
+  updatedSellOption();
+  search.dispatchEvent(new Event("input"));     // redo the search with the new list
+}
 
-  fetch("/api/" + shopLocation + "/inventory")
-    .then(function (response) {
-      return response.json();
-    })
-    .then(function (tires) {
-      inventory = tires;
-      for (let tire of inventory) {
-        renderItem(tire);
-      }
-      updatedSellOption();
-    });
+// Get the newest lists. If the server is asleep, keep trying every 5 seconds.
+function refreshLists() {
+  loadNumber = loadNumber + 1;
+  let myNumber = loadNumber;
+  let place = shopLocation;
 
-  fetch("/api/" + shopLocation + "/sales")
-    .then(function (response) {
-      return response.json();
-    })
-    .then(function (list) {
-      sales = list;
+  Promise.all([getList(place, "inventory"), getList(place, "needed"), getList(place, "sales")])
+    .then(function (lists) {
+      if (myNumber !== loadNumber) return;
+
+      saveCopy(place, lists[0], lists[1]);
+      drawLists(lists[0], lists[1]);
+      sales = lists[2];
       renderSales();
+
+      serverReady = true;
+      lastLoad = Date.now();
+      savedNote.hidden = true;
+      document.body.classList.remove("waiting");
+      saveOtherLocations(place);
+    })
+    .catch(function (error) {
+      if (myNumber !== loadNumber || leaving) return;
+      console.log("Server not ready:", error.message);
+      serverReady = false;
+      showSavedNote();
+      setTimeout(function () {
+        if (myNumber === loadNumber) refreshLists();
+      }, 5000);
     });
 }
 
+// Keep a copy of the other shop too, so you can search it while the server sleeps
+function saveOtherLocations(place) {
+  for (let option of locationSelect.options) {
+    let other = option.value;
+    if (other === place) continue;
+    Promise.all([getList(other, "inventory"), getList(other, "needed")])
+      .then(function (lists) {
+        saveCopy(other, lists[0], lists[1]);
+      })
+      .catch(function () { });     // not important: we'll get it next time
+  }
+}
+
+function loadLists() {
+  serverReady = false;
+  document.body.classList.add("waiting");
+
+  let copy = readCopy(shopLocation);
+  if (copy) {
+    drawLists(copy.inventory, copy.needed);
+  } else {
+    drawLists([], []);
+  }
+
+  // Sales always come from the server, so an old month never shows
+  sales = [];
+  renderSales();
+  salesSummary.textContent = "Waiting for the server...";
+
+  refreshLists();
+
+  // Awake servers answer fast, so only show the note if it takes a moment
+  let myNumber = loadNumber;
+  setTimeout(function () {
+    if (!serverReady && myNumber === loadNumber) showSavedNote();
+  }, 700);
+}
+
+// Every change (add, edit, delete, sell) goes through here.
+// Gives back true only if the server really saved it.
+function sendToServer(address, method, body) {
+  if (!serverReady) {
+    alert("The server is still waking up. You can search now, but wait for the note at the top to go away before changing anything.");
+    return Promise.resolve(false);
+  }
+  if (sending) {
+    alert("Still saving your last change. Please wait a moment.");
+    return Promise.resolve(false);
+  }
+  sending = true;
+
+  let options = { method: method };
+  if (body) {
+    options.headers = { "Content-Type": "application/json" };
+    options.body = JSON.stringify(body);
+  }
+
+  return fetch("/api/" + shopLocation + address, options)
+    .then(function (response) {
+      if (response.status === 401) {
+        goToLogin();
+        return false;
+      }
+      if (response.status === 400) {
+        alert("Not enough tires to sell");
+        return false;
+      }
+      if (response.status === 404) {
+        alert("That tire is not in the list anymore");
+        return false;
+      }
+      if (!response.ok) throw new Error("Server answered " + response.status);
+      return response.json().then(function () { return true; });
+    })
+    .catch(function () {
+      alert("The server did not answer, so this may not be saved. Check the list before you try again.");
+      return false;
+    })
+    .then(function (worked) {
+      sending = false;
+      refreshLists();
+      return worked;
+    });
+}
+
+// Coming back to the app after a while: the server may be asleep and the list old
+document.addEventListener("visibilitychange", function () {
+  let minutes = (Date.now() - lastLoad) / 60000;
+  if (!document.hidden && serverReady && !sending && minutes > 5) {
+    loadLists();
+  }
+});
+
 loadLists();
+
+// Keep a copy of the page itself on the phone (see sw.js)
+if ("serviceWorker" in navigator) {
+  navigator.serviceWorker.register("/sw.js").catch(function (error) {
+    console.log("Service worker not installed:", error.message);
+  });
+}
+
 //-- Keyboard: Enter adds, Up/Down move between inputs --//
 function setupKeyboard(fields, submitBtn) {
   for (let field of fields) {

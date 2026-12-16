@@ -902,3 +902,21 @@ h3 {
     grid-template-columns: 5rem minmax(0, 1fr) 4rem 5rem;
   }
 }
+
+/*--- 😴 Server asleep: note at the top while we show the saved list ---*/
+.saved-note {
+  grid-column: 1 / -1;
+  margin: 8px 0 0;
+  padding: 8px 12px;
+  border-radius: 10px;
+  background: #fff4d6;
+  color: #6b4a00;
+  font-size: 0.9rem;
+  font-weight: 600;
+}
+
+/* Don't say "No tires yet" before the server has answered */
+.waiting .add-list:empty::after,
+.waiting .used-list:empty::after {
+  content: "Waiting for the server...";
+}
